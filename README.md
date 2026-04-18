@@ -1,0 +1,701 @@
+# smsx
+
+一个面向 Go 的通用短信发送封装库。
+
+目标很明确：
+
+- 业务代码只依赖统一接口，不直接依赖厂商 SDK
+- 通过注册机制按需接入厂商
+- 谁使用谁导入，未使用的厂商不会污染根模块依赖
+- 支持运行时按逻辑路由切换 provider
+
+当前已支持：
+
+- 阿里云 `providers/aliyun`
+- 腾讯云 `providers/tencent`
+- 华为云 `providers/huawei`
+- 百度云 `providers/baidu`
+- 云片 `providers/yunpian`
+
+## 设计特点
+
+- 根模块 `github.com/gtkit/smsx` 只提供抽象、错误、注册中心和路由器
+- 每个厂商都在独立子模块里
+- 业务侧通过逻辑路由名发送短信，例如 `primary`、`backup`
+- 业务侧传的是逻辑模板键，例如 `login_code`
+- 每个 provider 自己负责把逻辑模板键映射成厂商模板 ID、签名、参数顺序或 HTTP 请求格式
+
+## 目录结构
+
+```text
+smsx/
+├── config.go
+├── errors.go
+├── factory.go
+├── interface.go
+├── router.go
+├── providers/
+│   ├── aliyun/
+│   ├── tencent/
+│   ├── huawei/
+│   ├── baidu/
+│   └── yunpian/
+└── cmd/demo/
+```
+
+## 核心接口
+
+```go
+type SMSClient interface {
+    Send(ctx context.Context, phone string, templateID string, params map[string]string) error
+}
+
+type ProviderBuilder interface {
+    Build(cfg any) (SMSClient, error)
+}
+
+type ProviderConfig struct {
+    Driver string
+    Config any
+}
+
+type Config struct {
+    Default   string
+    Providers map[string]ProviderConfig
+}
+```
+
+这里的 `templateID` 实际语义是“逻辑模板键”，不是厂商原始模板 ID。
+
+## 安装方式
+
+根模块：
+
+```bash
+go get github.com/gtkit/smsx
+```
+
+按需安装需要的 provider 子模块，例如：
+
+```bash
+go get github.com/gtkit/smsx/providers/aliyun
+go get github.com/gtkit/smsx/providers/tencent
+```
+
+如果你只用阿里云，就只安装阿里云 provider，不需要安装其他厂商。
+
+## 快速开始
+
+下面是最小可用示例：
+
+```go
+package main
+
+import (
+    "context"
+    "log"
+
+    smsprovider "github.com/gtkit/smsx"
+    aliyunprovider "github.com/gtkit/smsx/providers/aliyun"
+    tencentprovider "github.com/gtkit/smsx/providers/tencent"
+)
+
+func main() {
+    if err := smsprovider.RegisterProvider("aliyun", aliyunprovider.Builder{}); err != nil {
+        log.Fatal(err)
+    }
+    if err := smsprovider.RegisterProvider("tencent", tencentprovider.Builder{}); err != nil {
+        log.Fatal(err)
+    }
+
+    router, err := smsprovider.NewRouter(smsprovider.Config{
+        Default: "primary",
+        Providers: map[string]smsprovider.ProviderConfig{
+            "primary": {
+                Driver: "aliyun",
+                Config: aliyunprovider.Config{
+                    AccessKeyID:     "aliyun-ak",
+                    AccessKeySecret: "aliyun-sk",
+                    RegionID:        "cn-hangzhou",
+                    DefaultSignName: "测试签名",
+                    Templates: map[string]aliyunprovider.Template{
+                        "login_code": {
+                            Code: "SMS_123456789",
+                        },
+                    },
+                },
+            },
+            "backup": {
+                Driver: "tencent",
+                Config: tencentprovider.Config{
+                    SecretID:        "tencent-secret-id",
+                    SecretKey:       "tencent-secret-key",
+                    Region:          "ap-guangzhou",
+                    SDKAppID:        "1400000000",
+                    DefaultSignName: "测试签名",
+                    Templates: map[string]tencentprovider.Template{
+                        "login_code": {
+                            ID:         "1234567",
+                            ParamOrder: []string{"code"},
+                        },
+                    },
+                },
+            },
+        },
+    })
+    if err != nil {
+        log.Fatal(err)
+    }
+
+    err = router.Send(context.Background(), "primary", "13800000000", "login_code", map[string]string{
+        "code": "123456",
+    })
+    if err != nil {
+        log.Fatal(err)
+    }
+}
+```
+
+## 使用流程
+
+典型使用顺序如下：
+
+1. 导入你需要的 provider 子模块
+2. 调用 `smsprovider.RegisterProvider(...)` 注册 builder
+3. 创建 `smsprovider.Router`
+4. 通过 `router.Send(...)` 或 `router.GetClient(...)` 发送
+
+业务层不需要写厂商 `if/else`。
+
+## 路由模型
+
+这里有两个不同概念：
+
+- `driver`
+  厂商类型，例如 `aliyun`、`tencent`、`huawei`
+- 逻辑路由名
+  业务里的通道名，例如 `primary`、`backup`、`marketing`
+
+例如：
+
+```go
+cfg := smsprovider.Config{
+    Default: "primary",
+    Providers: map[string]smsprovider.ProviderConfig{
+        "primary": {
+            Driver: "aliyun",
+            Config: aliyunprovider.Config{...},
+        },
+        "backup": {
+            Driver: "tencent",
+            Config: tencentprovider.Config{...},
+        },
+    },
+}
+```
+
+业务侧只关心调用 `primary` 还是 `backup`，不需要关心底层厂商是谁。
+
+## 各 provider 配置说明
+
+### 阿里云
+
+导入：
+
+```go
+import aliyunprovider "github.com/gtkit/smsx/providers/aliyun"
+```
+
+配置结构：
+
+```go
+cfg := aliyunprovider.Config{
+    AccessKeyID:     "aliyun-ak",
+    AccessKeySecret: "aliyun-sk",
+    RegionID:        "cn-hangzhou",
+    Endpoint:        "",
+    DefaultSignName: "测试签名",
+    Templates: map[string]aliyunprovider.Template{
+        "login_code": {
+            Code: "SMS_123456789",
+        },
+        "notice": {
+            Code:     "SMS_987654321",
+            SignName: "单独签名",
+        },
+    },
+}
+```
+
+说明：
+
+- `DefaultSignName` 是默认签名
+- 模板里可单独覆盖 `SignName`
+- `params` 会被序列化为阿里云模板参数 JSON
+
+示例发送：
+
+```go
+err := router.Send(ctx, "primary", "13800000000", "login_code", map[string]string{
+    "code": "123456",
+})
+```
+
+### 腾讯云
+
+导入：
+
+```go
+import tencentprovider "github.com/gtkit/smsx/providers/tencent"
+```
+
+配置结构：
+
+```go
+cfg := tencentprovider.Config{
+    SecretID:        "secret-id",
+    SecretKey:       "secret-key",
+    Region:          "ap-guangzhou",
+    SDKAppID:        "1400000000",
+    DefaultSignName: "测试签名",
+    ExtendCode:      "",
+    SessionContext:  "",
+    SenderID:        "",
+    Templates: map[string]tencentprovider.Template{
+        "login_code": {
+            ID:         "1234567",
+            ParamOrder: []string{"code"},
+        },
+        "notice": {
+            ID:         "7654321",
+            SignName:   "单独签名",
+            ParamOrder: []string{"name", "time"},
+        },
+    },
+}
+```
+
+说明：
+
+- 腾讯云模板参数是有序的，所以必须配置 `ParamOrder`
+- `params` 会按 `ParamOrder` 转成 `[]string`
+- 模板里可覆盖默认签名
+
+示例发送：
+
+```go
+err := router.Send(ctx, "backup", "13800000000", "notice", map[string]string{
+    "name": "张三",
+    "time": "10:30",
+})
+```
+
+### 华为云
+
+导入：
+
+```go
+import huaweiprovider "github.com/gtkit/smsx/providers/huawei"
+```
+
+配置结构：
+
+```go
+cfg := huaweiprovider.Config{
+    AppKey:    "app-key",
+    AppSecret: "app-secret",
+    Endpoint:  "https://smsapi.cn-north-4.myhuaweicloud.com:443/sms/batchSendSms/v1",
+    Templates: map[string]huaweiprovider.Template{
+        "login_code": {
+            ID:         "tpl-123",
+            Channel:    "1069000000",
+            ParamOrder: []string{"code", "minutes"},
+        },
+    },
+}
+```
+
+说明：
+
+- 当前实现走华为云官方国内短信 HTTP API
+- `Channel` 对应发送通道号
+- `ParamOrder` 会转成有序数组，再序列化成 `templateParas`
+- 可选 `Signature` 和 `StatusCallback`
+
+示例发送：
+
+```go
+err := router.Send(ctx, "huawei-primary", "13800000000", "login_code", map[string]string{
+    "code":    "123456",
+    "minutes": "5",
+})
+```
+
+### 百度云
+
+导入：
+
+```go
+import baiduprovider "github.com/gtkit/smsx/providers/baidu"
+```
+
+配置结构：
+
+```go
+cfg := baiduprovider.Config{
+    AccessKeyID:     "baidu-ak",
+    SecretAccessKey: "baidu-sk",
+    Endpoint:        "",
+    Templates: map[string]baiduprovider.Template{
+        "login_code": {
+            ID:          "sms-tpl-1",
+            SignatureID: "sign-1",
+        },
+    },
+}
+```
+
+说明：
+
+- 当前实现走百度云官方 Go SDK
+- `ID` 对应模板 ID
+- `SignatureID` 对应签名 ID
+- `params` 会直接映射成 SDK 的 `ContentVar`
+
+示例发送：
+
+```go
+err := router.Send(ctx, "baidu-primary", "13800000000", "login_code", map[string]string{
+    "code": "123456",
+})
+```
+
+### 云片
+
+导入：
+
+```go
+import yunpianprovider "github.com/gtkit/smsx/providers/yunpian"
+```
+
+配置结构：
+
+```go
+cfg := yunpianprovider.Config{
+    APIKey:  "yunpian-api-key",
+    BaseURL: "https://sms.yunpian.com/v2/sms/tpl_single_send.json",
+    Templates: map[string]yunpianprovider.Template{
+        "login_code": {
+            ID: 1001,
+            VarMapping: map[string]string{
+                "#code#": "code",
+                "#min#":  "minutes",
+            },
+        },
+    },
+}
+```
+
+说明：
+
+- 当前实现走云片模板短信 HTTP API
+- 内部使用 `github.com/gtkit/httpc` 做传输层
+- `VarMapping` 表示“云片模板占位符 -> 业务参数名”
+- provider 会自动拼装 `tpl_value`
+
+示例发送：
+
+```go
+err := router.Send(ctx, "yunpian-primary", "13800000000", "login_code", map[string]string{
+    "code":    "123456",
+    "minutes": "5",
+})
+```
+
+## 动态切换 provider
+
+可以通过更新 Router 配置实现逻辑路由切换：
+
+```go
+err := router.UpdateConfig(smsprovider.Config{
+    Default: "primary",
+    Providers: map[string]smsprovider.ProviderConfig{
+        "primary": {
+            Driver: "tencent",
+            Config: tencentprovider.Config{
+                SecretID:        "secret-id",
+                SecretKey:       "secret-key",
+                Region:          "ap-guangzhou",
+                SDKAppID:        "1400000000",
+                DefaultSignName: "测试签名",
+                Templates: map[string]tencentprovider.Template{
+                    "login_code": {
+                        ID:         "1234567",
+                        ParamOrder: []string{"code"},
+                    },
+                },
+            },
+        },
+    },
+})
+if err != nil {
+    panic(err)
+}
+```
+
+行为说明：
+
+- Router 首次访问某个逻辑路由时才构建 client
+- 已构建 client 会缓存复用
+- `UpdateConfig` 只会失效配置发生变化的路由
+- 未变化的路由会继续复用原有 client
+
+## 手动注入自定义 client
+
+如果你不想走 registry，也可以手动注入一个实现了 `SMSClient` 的 client：
+
+```go
+type mockClient struct{}
+
+func (mockClient) Send(ctx context.Context, phone string, templateID string, params map[string]string) error {
+    return nil
+}
+
+router, err := smsprovider.NewRouter(smsprovider.Config{})
+if err != nil {
+    panic(err)
+}
+
+if err := router.Register("mock", mockClient{}); err != nil {
+    panic(err)
+}
+```
+
+这个用法常见于：
+
+- 单元测试
+- 本地联调
+- 对接内部短信网关
+
+## 错误处理
+
+根包定义了统一错误：
+
+- `smsprovider.ErrProviderNotFound`
+- `smsprovider.ErrProviderAlreadyRegistered`
+- `smsprovider.ErrRouteNotFound`
+- `smsprovider.ErrInvalidConfig`
+- `smsprovider.ErrTemplateNotFound`
+- `smsprovider.ErrInvalidArgument`
+- `smsprovider.ErrSendFailed`
+
+建议这样判断：
+
+```go
+if errors.Is(err, smsprovider.ErrTemplateNotFound) {
+    // 模板未配置
+}
+
+if errors.Is(err, smsprovider.ErrSendFailed) {
+    // 厂商发送失败
+}
+```
+
+## 推荐的项目接入方式
+
+建议业务项目里单独做一层初始化：
+
+```go
+func NewSMSRouter() (*smsprovider.Router, error) {
+    if err := smsprovider.RegisterProvider("aliyun", aliyunprovider.Builder{}); err != nil && !errors.Is(err, smsprovider.ErrProviderAlreadyRegistered) {
+        return nil, err
+    }
+
+    return smsprovider.NewRouter(...)
+}
+```
+
+这样业务代码只拿 `router.Send(...)` 即可，不要在业务逻辑里散落 provider 配置和注册逻辑。
+
+## 更多配置示例
+
+下面给几个更接近实际项目的模板配置方式。
+
+### 验证码模板
+
+适合登录、注册、找回密码。
+
+阿里云：
+
+```go
+Templates: map[string]aliyunprovider.Template{
+    "login_code": {
+        Code: "SMS_100000001",
+    },
+}
+```
+
+腾讯云：
+
+```go
+Templates: map[string]tencentprovider.Template{
+    "login_code": {
+        ID:         "1000001",
+        ParamOrder: []string{"code"},
+    },
+}
+```
+
+华为云：
+
+```go
+Templates: map[string]huaweiprovider.Template{
+    "login_code": {
+        ID:         "tpl-login",
+        Channel:    "1069000000",
+        ParamOrder: []string{"code", "minutes"},
+    },
+}
+```
+
+百度云：
+
+```go
+Templates: map[string]baiduprovider.Template{
+    "login_code": {
+        ID:          "sms-tpl-login",
+        SignatureID: "sign-login",
+    },
+}
+```
+
+云片：
+
+```go
+Templates: map[string]yunpianprovider.Template{
+    "login_code": {
+        ID: 10001,
+        VarMapping: map[string]string{
+            "#code#": "code",
+            "#min#":  "minutes",
+        },
+    },
+}
+```
+
+### 通知类模板
+
+适合订单、发货、预约提醒。
+
+```go
+map[string]string{
+    "name":   "张三",
+    "time":   "2026-04-18 10:30",
+    "amount": "99.00",
+}
+```
+
+腾讯云 / 华为云这类有序模板，建议把 `ParamOrder` 显式写全：
+
+```go
+ParamOrder: []string{"name", "time", "amount"}
+```
+
+百度云 / 阿里云这种可直接映射键值的 provider，可以直接按模板变量名传 `params`。
+
+### 主备双通道路由
+
+推荐把“主通道”和“备通道”都配好，但业务永远只调逻辑路由名：
+
+```go
+cfg := smsprovider.Config{
+    Default: "primary",
+    Providers: map[string]smsprovider.ProviderConfig{
+        "primary": {
+            Driver: "aliyun",
+            Config: aliyunCfg,
+        },
+        "backup": {
+            Driver: "tencent",
+            Config: tencentCfg,
+        },
+    },
+}
+```
+
+如果你需要切换，只改配置，不改业务发送代码。
+
+## 生产环境最佳实践
+
+- 只在应用启动时注册 provider。不要在请求路径里重复调用 `RegisterProvider`。
+- `Router` 应该做成长生命周期对象，复用它的缓存，不要每次发送前重新 `NewRouter`。
+- 用逻辑路由名，不要在业务里直接出现 `aliyun`、`tencent` 这种厂商判断。
+- 模板键保持业务语义稳定，例如 `login_code`、`order_paid`、`delivery_notice`，不要把厂商模板 ID 暴露到业务层。
+- 对腾讯云、华为云这类有序模板，`ParamOrder` 必须和控制台模板变量顺序一致，否则参数会错位。
+- 对云片，`VarMapping` 建议和模板占位符一一对应，避免隐式拼接字符串。
+- 发送前统一规范手机号格式。不同厂商对国内手机号和 E.164 的容忍度不同，业务侧最好提前标准化。
+- 所有敏感信息都应来自配置中心或环境变量，不要硬编码在代码里。
+- `ErrTemplateNotFound`、`ErrInvalidConfig`、`ErrSendFailed` 要分开处理，前两类通常是配置问题，后一类才是下游发送失败。
+- 如果你要做高可用，不要在 provider 内部写厂商回退逻辑，应该在你的业务层或调度层基于 `Router` 和路由配置做主备切换。
+- 每个 provider 子模块都应单独跑测试，再跑根模块测试，避免工作区通过但子模块单独失败。
+
+## 开发与验证
+
+根模块测试：
+
+```bash
+go test ./...
+```
+
+单独验证 provider：
+
+```bash
+cd providers/aliyun && go test ./...
+cd providers/tencent && go test ./...
+cd providers/huawei && go test ./...
+cd providers/baidu && go test ./...
+cd providers/yunpian && go test ./...
+```
+
+构建 demo：
+
+```bash
+go build ./cmd/demo
+```
+
+验证 OpenSpec：
+
+```bash
+openspec validate add-registry-based-smsxs --type change --strict --json --no-interactive
+openspec validate add-huawei-baidu-yunpian-providers --type change --strict --json --no-interactive
+```
+
+## 注意事项
+
+- 当前模板和示例默认面向国内短信场景
+- 各厂商模板、签名、通道号、模板变量顺序必须和控制台配置保持一致
+- `Router` 会缓存已构建 client，不要在高频路径里反复新建 Router
+- 如果你只需要一个厂商，就只导入并注册那一个 provider
+
+## 版本
+
+当前库版本见 `version.go`。
+## Runtime Notes
+
+- `Router` snapshots provider configs on `NewRouter` and `UpdateConfig`.
+- Built-in providers clone nested template maps and slices before caching route config.
+- Concurrent `GetClient` calls for the same logical route share a single in-flight build.
+- If route config changes while a client is being built, the stale build result is discarded and the router retries with the latest config.
+- Huawei provider treats non-success per-recipient result statuses as send failures.
+
+## Custom Provider Notes
+
+If your custom provider config contains nested `map` or `slice` fields, implement:
+
+```go
+type ProviderConfigCloner interface {
+    CloneSMSProviderConfig() any
+}
+```
+
+This allows the router to keep an immutable runtime snapshot of provider config values.

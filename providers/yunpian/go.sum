@@ -1,0 +1,4 @@
+github.com/gtkit/httpc v1.0.0 h1:LOL7rowPV57XdBoYqsa2Vgo2U7UKZOzgzZ329I38LSM=
+github.com/gtkit/httpc v1.0.0/go.mod h1:RpAiOzVzBR5mhy29/DS3p3Yv5M9cjOmn1wBkUJrNQYw=
+github.com/gtkit/json/v2 v2.0.3 h1:kBoVfeS/a6rI+SV9HkW9Qg/MuoiMfmZuz/y9rxW9rKs=
+github.com/gtkit/json/v2 v2.0.3/go.mod h1:OkBzHgmBhK8gY0+vgb8MhW1GsP6CR5CHm51WXlB5UmM=

@@ -1,0 +1,10 @@
+go 1.26
+
+use (
+	.
+	./providers/aliyun
+	./providers/baidu
+	./providers/huawei
+	./providers/tencent
+	./providers/yunpian
+)

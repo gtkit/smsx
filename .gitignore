@@ -1,0 +1,19 @@
+.openspec-auto-backup/
+
+.openspec-auto/
+.worktrees/
+.learnings/
+
+# Harness: 本地工具与 Agent 运行产物
+.harness/error-journal.md
+.idea/
+.DS_Store
+.agents/
+.claude/
+.codex/
+.harness/
+openspec/
+tools/
+docs/
+AGENTS.md
+CLAUDE.md
