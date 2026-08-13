@@ -26,11 +26,11 @@ const (
 
 // Config configures the Huawei Cloud domestic SMS provider.
 type Config struct {
-	AppKey    string
-	AppSecret string
-	Endpoint  string
-	Timeout   time.Duration
-	Templates map[string]Template
+	AppKey    string              `json:"app_key"`
+	AppSecret string              `json:"app_secret"`
+	Endpoint  string              `json:"endpoint"`
+	Timeout   time.Duration       `json:"timeout"`
+	Templates map[string]Template `json:"templates"`
 }
 
 // CloneSMSProviderConfig returns an isolated config snapshot for router caching.
@@ -52,11 +52,11 @@ func (c Config) CloneSMSProviderConfig() any {
 
 // Template maps a logical template key to Huawei-specific metadata.
 type Template struct {
-	ID             string
-	Channel        string
-	Signature      string
-	ParamOrder     []string
-	StatusCallback string
+	ID             string   `json:"id"`
+	Channel        string   `json:"channel"`
+	Signature      string   `json:"signature"`
+	ParamOrder     []string `json:"param_order"`
+	StatusCallback string   `json:"status_callback"`
 }
 
 // Builder builds Huawei-backed SMS clients.
@@ -226,17 +226,11 @@ func newHTTPClient(cfg Config) (requestDoer, error) {
 }
 
 func toConfig(raw any) (Config, error) {
-	switch cfg := raw.(type) {
-	case Config:
-		return cfg, nil
-	case *Config:
-		if cfg == nil {
-			return Config{}, fmt.Errorf("huawei: config: %w", smsprovider.ErrInvalidConfig)
-		}
-		return *cfg, nil
-	default:
-		return Config{}, fmt.Errorf("huawei: config: %w", smsprovider.ErrInvalidConfig)
+	cfg, err := smsprovider.DecodeConfig[Config](raw)
+	if err != nil {
+		return Config{}, fmt.Errorf("huawei: config: %w", err)
 	}
+	return cfg, nil
 }
 
 func (c Config) validate() error {

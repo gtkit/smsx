@@ -7,7 +7,7 @@ require (
 	github.com/alibabacloud-go/dysmsapi-20170525/v5 v5.5.1
 	github.com/alibabacloud-go/tea v1.4.0
 	github.com/gtkit/json/v2 v2.0.3
-	github.com/gtkit/smsx v1.4.3
+	github.com/gtkit/smsx v1.1.0
 )
 
 require (

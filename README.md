@@ -196,6 +196,59 @@ cfg := smsprovider.Config{
 
 业务侧只关心调用 `primary` 还是 `backup`，不需要关心底层厂商是谁。
 
+## 配置的两种写法
+
+`ProviderConfig.Config` 字段接受两种形式，任选其一。
+
+**一、provider 的配置结构体**（编译期检查字段名和类型）：
+
+```go
+Config: aliyunprovider.Config{
+    AccessKeyID: "ak",
+    Templates:   map[string]aliyunprovider.Template{"login_code": {Code: "SMS_123456"}},
+}
+```
+
+**二、与 provider 无关的数据**（`map[string]any`）：
+
+```go
+Config: map[string]any{
+    "access_key_id": "ak",
+    "templates": map[string]any{
+        "login_code": map[string]any{"code": "SMS_123456"},
+    },
+}
+```
+
+第二种写法的用处是**调用方不必导入 provider 包**。provider 的导入因此只剩注册那一行，
+可以集中在程序入口，而读取配置、组装路由的代码保持与厂商无关——服务从自己的配置文件里
+读出 `driver: huawei` 和一份配置数据，直接交给库，不需要为每家厂商写一个 `switch`
+分支去构造对应的配置结构体。
+
+```go
+// 入口文件：唯一导入 provider 的地方，只为注册
+import huaweiprovider "github.com/gtkit/smsx/providers/huawei"
+
+smsprovider.RegisterProvider("huawei", huaweiprovider.Builder{})
+
+// 其余代码：不导入任何 provider 包
+// raw 来自 YAML / JSON / 环境变量，形如 map[string]any
+router, err := smsprovider.NewRouter(smsprovider.Config{
+    Default: "primary",
+    Providers: map[string]smsprovider.ProviderConfig{
+        "primary": {Driver: cfg.Driver, Config: cfg.Raw},
+    },
+})
+```
+
+键名规则：
+
+- 每个字段的键名见下方各 provider 的配置说明，取自其结构体的 `json` 标签（snake_case）
+- **写错的键会让构造直接失败**，并在错误里指出是哪个键。忽略它的话，一个凭据或模板
+  会静默地始终不生效，而故障要到真正发送时才出现
+- `time.Duration` 字段（如华为云的 `timeout`）接受 `"30s"` 这类时长字符串，也接受纳秒整数
+- 大整数（如云片的模板 ID）按原值解析，不会因中间表示而丢精度
+
 ## 各 provider 配置说明
 
 ### 阿里云
@@ -232,6 +285,24 @@ cfg := aliyunprovider.Config{
 - `DefaultSignName` 是默认签名
 - 模板里可单独覆盖 `SignName`
 - `params` 会被序列化为阿里云模板参数 JSON
+
+与 provider 无关的写法所用的键名：
+
+| 配置键 | 类型 |
+|---|---|
+| `access_key_id` | `string` |
+| `access_key_secret` | `string` |
+| `region_id` | `string` |
+| `endpoint` | `string` |
+| `default_sign_name` | `string` |
+| `templates` | `map[string]Template` |
+
+模板项的键名：
+
+| 模板键 | 类型 |
+|---|---|
+| `code` | `string` |
+| `sign_name` | `string` |
 
 示例发送：
 
@@ -281,6 +352,28 @@ cfg := tencentprovider.Config{
 - `params` 会按 `ParamOrder` 转成 `[]string`
 - 模板里可覆盖默认签名
 
+与 provider 无关的写法所用的键名：
+
+| 配置键 | 类型 |
+|---|---|
+| `secret_id` | `string` |
+| `secret_key` | `string` |
+| `region` | `string` |
+| `sdk_app_id` | `string` |
+| `default_sign_name` | `string` |
+| `extend_code` | `string` |
+| `session_context` | `string` |
+| `sender_id` | `string` |
+| `templates` | `map[string]Template` |
+
+模板项的键名：
+
+| 模板键 | 类型 |
+|---|---|
+| `id` | `string` |
+| `sign_name` | `string` |
+| `param_order` | `[]string` |
+
 示例发送：
 
 ```go
@@ -322,6 +415,26 @@ cfg := huaweiprovider.Config{
 - `ParamOrder` 会转成有序数组，再序列化成 `templateParas`
 - 可选 `Signature` 和 `StatusCallback`
 
+与 provider 无关的写法所用的键名：
+
+| 配置键 | 类型 |
+|---|---|
+| `app_key` | `string` |
+| `app_secret` | `string` |
+| `endpoint` | `string` |
+| `timeout` | `time.Duration` |
+| `templates` | `map[string]Template` |
+
+模板项的键名：
+
+| 模板键 | 类型 |
+|---|---|
+| `id` | `string` |
+| `channel` | `string` |
+| `signature` | `string` |
+| `param_order` | `[]string` |
+| `status_callback` | `string` |
+
 示例发送：
 
 ```go
@@ -361,6 +474,22 @@ cfg := baiduprovider.Config{
 - `ID` 对应模板 ID
 - `SignatureID` 对应签名 ID
 - `params` 会直接映射成 SDK 的 `ContentVar`
+
+与 provider 无关的写法所用的键名：
+
+| 配置键 | 类型 |
+|---|---|
+| `access_key_id` | `string` |
+| `secret_access_key` | `string` |
+| `endpoint` | `string` |
+| `templates` | `map[string]Template` |
+
+模板项的键名：
+
+| 模板键 | 类型 |
+|---|---|
+| `id` | `string` |
+| `signature_id` | `string` |
 
 示例发送：
 
@@ -402,6 +531,21 @@ cfg := yunpianprovider.Config{
 - 内部使用 `github.com/gtkit/httpc` 做传输层
 - `VarMapping` 表示“云片模板占位符 -> 业务参数名”
 - provider 会自动拼装 `tpl_value`
+
+与 provider 无关的写法所用的键名：
+
+| 配置键 | 类型 |
+|---|---|
+| `api_key` | `string` |
+| `base_url` | `string` |
+| `templates` | `map[string]Template` |
+
+模板项的键名：
+
+| 模板键 | 类型 |
+|---|---|
+| `id` | `int64` |
+| `var_mapping` | `map[string]string` |
 
 示例发送：
 

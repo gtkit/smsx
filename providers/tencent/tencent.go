@@ -14,15 +14,15 @@ import (
 
 // Config configures the Tencent SMS provider.
 type Config struct {
-	SecretID        string
-	SecretKey       string
-	Region          string
-	SDKAppID        string
-	DefaultSignName string
-	ExtendCode      string
-	SessionContext  string
-	SenderID        string
-	Templates       map[string]Template
+	SecretID        string              `json:"secret_id"`
+	SecretKey       string              `json:"secret_key"`
+	Region          string              `json:"region"`
+	SDKAppID        string              `json:"sdk_app_id"`
+	DefaultSignName string              `json:"default_sign_name"`
+	ExtendCode      string              `json:"extend_code"`
+	SessionContext  string              `json:"session_context"`
+	SenderID        string              `json:"sender_id"`
+	Templates       map[string]Template `json:"templates"`
 }
 
 // CloneSMSProviderConfig returns an isolated config snapshot for router caching.
@@ -48,9 +48,9 @@ func (c Config) CloneSMSProviderConfig() any {
 
 // Template maps a logical template key to Tencent SMS metadata.
 type Template struct {
-	ID         string
-	SignName   string
-	ParamOrder []string
+	ID         string   `json:"id"`
+	SignName   string   `json:"sign_name"`
+	ParamOrder []string `json:"param_order"`
 }
 
 // Builder builds Tencent-backed SMS clients.
@@ -155,17 +155,11 @@ func newSDKClient(cfg Config) (sendAPI, error) {
 }
 
 func toConfig(raw any) (Config, error) {
-	switch cfg := raw.(type) {
-	case Config:
-		return cfg, nil
-	case *Config:
-		if cfg == nil {
-			return Config{}, fmt.Errorf("tencent: config: %w", smsprovider.ErrInvalidConfig)
-		}
-		return *cfg, nil
-	default:
-		return Config{}, fmt.Errorf("tencent: config: %w", smsprovider.ErrInvalidConfig)
+	cfg, err := smsprovider.DecodeConfig[Config](raw)
+	if err != nil {
+		return Config{}, fmt.Errorf("tencent: config: %w", err)
 	}
+	return cfg, nil
 }
 
 func (c Config) validate() error {

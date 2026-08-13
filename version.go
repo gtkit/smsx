@@ -1,4 +1,4 @@
 package smsprovider
 
 // Version identifies the current library version.
-const Version = "v1.0.0"
+const Version = "v1.1.0"

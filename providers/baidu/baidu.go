@@ -13,10 +13,10 @@ import (
 
 // Config configures the Baidu Cloud SMS provider.
 type Config struct {
-	AccessKeyID     string
-	SecretAccessKey string
-	Endpoint        string
-	Templates       map[string]Template
+	AccessKeyID     string              `json:"access_key_id"`
+	SecretAccessKey string              `json:"secret_access_key"`
+	Endpoint        string              `json:"endpoint"`
+	Templates       map[string]Template `json:"templates"`
 }
 
 // CloneSMSProviderConfig returns an isolated config snapshot for router caching.
@@ -31,8 +31,8 @@ func (c Config) CloneSMSProviderConfig() any {
 
 // Template maps a logical template key to Baidu-specific metadata.
 type Template struct {
-	ID          string
-	SignatureID string
+	ID          string `json:"id"`
+	SignatureID string `json:"signature_id"`
 }
 
 // Builder builds Baidu-backed SMS clients.
@@ -135,17 +135,11 @@ func newSDKClient(cfg Config) (sendAPI, error) {
 }
 
 func toConfig(raw any) (Config, error) {
-	switch cfg := raw.(type) {
-	case Config:
-		return cfg, nil
-	case *Config:
-		if cfg == nil {
-			return Config{}, fmt.Errorf("baidu: config: %w", smsprovider.ErrInvalidConfig)
-		}
-		return *cfg, nil
-	default:
-		return Config{}, fmt.Errorf("baidu: config: %w", smsprovider.ErrInvalidConfig)
+	cfg, err := smsprovider.DecodeConfig[Config](raw)
+	if err != nil {
+		return Config{}, fmt.Errorf("baidu: config: %w", err)
 	}
+	return cfg, nil
 }
 
 func (c Config) validate() error {

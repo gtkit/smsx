@@ -15,12 +15,12 @@ import (
 
 // Config configures the Aliyun SMS provider.
 type Config struct {
-	AccessKeyID     string
-	AccessKeySecret string
-	RegionID        string
-	Endpoint        string
-	DefaultSignName string
-	Templates       map[string]Template
+	AccessKeyID     string              `json:"access_key_id"`
+	AccessKeySecret string              `json:"access_key_secret"`
+	RegionID        string              `json:"region_id"`
+	Endpoint        string              `json:"endpoint"`
+	DefaultSignName string              `json:"default_sign_name"`
+	Templates       map[string]Template `json:"templates"`
 }
 
 // CloneSMSProviderConfig returns an isolated config snapshot for router caching.
@@ -37,8 +37,8 @@ func (c Config) CloneSMSProviderConfig() any {
 
 // Template maps a logical template key to Aliyun metadata.
 type Template struct {
-	Code     string
-	SignName string
+	Code     string `json:"code"`
+	SignName string `json:"sign_name"`
 }
 
 // Builder builds Aliyun-backed SMS clients.
@@ -143,17 +143,11 @@ func newSDKClient(cfg Config) (sendAPI, error) {
 }
 
 func toConfig(raw any) (Config, error) {
-	switch cfg := raw.(type) {
-	case Config:
-		return cfg, nil
-	case *Config:
-		if cfg == nil {
-			return Config{}, fmt.Errorf("aliyun: config: %w", smsprovider.ErrInvalidConfig)
-		}
-		return *cfg, nil
-	default:
-		return Config{}, fmt.Errorf("aliyun: config: %w", smsprovider.ErrInvalidConfig)
+	cfg, err := smsprovider.DecodeConfig[Config](raw)
+	if err != nil {
+		return Config{}, fmt.Errorf("aliyun: config: %w", err)
 	}
+	return cfg, nil
 }
 
 func (c Config) validate() error {

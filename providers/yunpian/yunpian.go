@@ -20,9 +20,9 @@ const defaultBaseURL = "https://sms.yunpian.com/v2/sms/tpl_single_send.json"
 
 // Config configures the Yunpian domestic template SMS provider.
 type Config struct {
-	APIKey    string
-	BaseURL   string
-	Templates map[string]Template
+	APIKey    string              `json:"api_key"`
+	BaseURL   string              `json:"base_url"`
+	Templates map[string]Template `json:"templates"`
 }
 
 // CloneSMSProviderConfig returns an isolated config snapshot for router caching.
@@ -42,8 +42,8 @@ func (c Config) CloneSMSProviderConfig() any {
 
 // Template maps a logical template key to Yunpian metadata.
 type Template struct {
-	ID         int64
-	VarMapping map[string]string
+	ID         int64             `json:"id"`
+	VarMapping map[string]string `json:"var_mapping"`
 }
 
 // Builder builds Yunpian-backed SMS clients.
@@ -165,17 +165,11 @@ func newHTTPClient(cfg Config) (requestDoer, error) {
 }
 
 func toConfig(raw any) (Config, error) {
-	switch cfg := raw.(type) {
-	case Config:
-		return cfg, nil
-	case *Config:
-		if cfg == nil {
-			return Config{}, fmt.Errorf("yunpian: config: %w", smsprovider.ErrInvalidConfig)
-		}
-		return *cfg, nil
-	default:
-		return Config{}, fmt.Errorf("yunpian: config: %w", smsprovider.ErrInvalidConfig)
+	cfg, err := smsprovider.DecodeConfig[Config](raw)
+	if err != nil {
+		return Config{}, fmt.Errorf("yunpian: config: %w", err)
 	}
+	return cfg, nil
 }
 
 func (c Config) validate() error {
