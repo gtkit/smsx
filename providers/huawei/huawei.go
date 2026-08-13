@@ -181,7 +181,9 @@ func (c *client) Send(ctx context.Context, phone string, templateID string, para
 	if resp == nil || resp.Body == nil {
 		return fmt.Errorf("huawei: send sms: %w", errors.Join(smsprovider.ErrSendFailed, errors.New("empty response")))
 	}
-	defer resp.Body.Close()
+	// 关闭错误显式丢弃：响应体已读完，此时的关闭失败既不影响拿到的数据，
+	// 也没有可执行的补救动作；把它盖掉发送结果反而会误报一次成功的发送。
+	defer func() { _ = resp.Body.Close() }()
 
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
