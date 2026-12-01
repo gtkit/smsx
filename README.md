@@ -808,7 +808,13 @@ make tool
 
 `make check` 使用 `govulncheck` 与 `golangci-lint` 内置的 gosec 检查各模块。
 
-厂商模块通过 `require` 锁定可从模块代理下载的核心版本。厂商需要新核心版本时，等核心版本可下载后，再更新对应的 `require` 并运行 `go mod tidy`。发版脚本使用已通过检查的模块清单和校验和。
+### 分批发版
+
+1. 核心使用 `make release-patch` 或 `make release-minor` 发布。这两个命令只更新核心版本并推送对应的核心标签。
+2. 新版核心可从 `proxy.golang.org` 下载后，更新五个厂商模块的核心依赖，并逐模块运行 `GOWORK=off go mod tidy`。提交依赖清单和校验和后，用 `make release-providers CORE_VERSION=v1.1.1 PROVIDER_VERSION=v1.1.1` 发布五个厂商。命令中的两个版本号分别指定依赖的核心版本和该批厂商的标签版本，请替换为实际版本。该入口核对依赖版本并从公开代理下载核心，检查通过后一次推送五个厂商标签。
+3. 等阿里云和腾讯云的新版本可下载后，再更新 `cmd/demo` 的核心及这两个厂商依赖，整理模块并验证构建。demo 随仓库维护，无需单独打标签。
+
+发布入口要求工作区干净。可用 `make -n release-patch` 或 `make -n release-providers CORE_VERSION=v1.1.1 PROVIDER_VERSION=v1.1.1` 预览命令。若核心发布已生成本地版本提交和标签但推送失败，复查该提交和标签后，重试推送同一批引用。厂商批次可在原候选提交上以相同参数重试。
 
 验证 OpenSpec：
 
