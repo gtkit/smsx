@@ -117,19 +117,19 @@ func (c *client) Send(ctx context.Context, phone string, templateID string, para
 	}
 
 	request := tcsms.NewSendSmsRequest()
-	request.PhoneNumberSet = []*string{stringPtr(phone)}
-	request.SmsSdkAppId = stringPtr(c.cfg.SDKAppID)
-	request.TemplateId = stringPtr(template.ID)
-	request.SignName = stringPtr(signName)
+	request.PhoneNumberSet = []*string{new(phone)}
+	request.SmsSdkAppId = new(c.cfg.SDKAppID)
+	request.TemplateId = new(template.ID)
+	request.SignName = new(signName)
 	request.TemplateParamSet = orderedParams
 	if c.cfg.ExtendCode != "" {
-		request.ExtendCode = stringPtr(c.cfg.ExtendCode)
+		request.ExtendCode = new(c.cfg.ExtendCode)
 	}
 	if c.cfg.SessionContext != "" {
-		request.SessionContext = stringPtr(c.cfg.SessionContext)
+		request.SessionContext = new(c.cfg.SessionContext)
 	}
 	if c.cfg.SenderID != "" {
-		request.SenderId = stringPtr(c.cfg.SenderID)
+		request.SenderId = new(c.cfg.SenderID)
 	}
 
 	response, err := c.api.SendSmsWithContext(ctx, request)
@@ -180,13 +180,9 @@ func orderParams(order []string, params map[string]string) ([]*string, error) {
 		if !ok {
 			return nil, fmt.Errorf("tencent: param %q: %w", key, smsprovider.ErrInvalidArgument)
 		}
-		ordered = append(ordered, stringPtr(value))
+		ordered = append(ordered, new(value))
 	}
 	return ordered, nil
-}
-
-func stringPtr(v string) *string {
-	return &v
 }
 
 func stringValue(v *string) string {

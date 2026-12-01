@@ -10,7 +10,7 @@ import (
 )
 
 // durationType is compared against config field types to find duration fields.
-var durationType = reflect.TypeOf(time.Duration(0))
+var durationType = reflect.TypeFor[time.Duration]()
 
 // DecodeConfig converts a provider configuration payload into the provider's own config type.
 //
@@ -116,8 +116,7 @@ func convertDurations(value any, typ reflect.Type) error {
 		if !ok {
 			return nil
 		}
-		for i := range typ.NumField() {
-			field := typ.Field(i)
+		for field := range typ.Fields() {
 			if !field.IsExported() {
 				continue
 			}

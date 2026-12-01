@@ -388,7 +388,7 @@ func TestRouterGetClientDeduplicatesConcurrentBuilds(t *testing.T) {
 	close(builder.release)
 
 	var first SMSClient
-	for i := 0; i < workers; i++ {
+	for range workers {
 		select {
 		case err := <-errs:
 			t.Fatalf("GetClient returned error: %v", err)

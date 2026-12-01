@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 
-	bcesms "github.com/baidubce/bce-sdk-go/services/sms"
 	bceapi "github.com/baidubce/bce-sdk-go/services/sms/api"
 	smsprovider "github.com/gtkit/smsx"
 )
@@ -91,17 +90,24 @@ func (c *client) Send(ctx context.Context, phone string, templateID string, para
 		return fmt.Errorf("baidu: template %q: %w", templateID, smsprovider.ErrInvalidConfig)
 	}
 
-	contentVar := make(map[string]interface{}, len(params))
+	contentVar := make(map[string]any, len(params))
 	for key, value := range params {
 		contentVar[key] = value
 	}
 
-	resp, err := c.api.SendSms(&bceapi.SendSmsArgs{
+	args := &bceapi.SendSmsArgs{
 		Mobile:      phone,
 		Template:    template.ID,
 		SignatureId: template.SignatureID,
 		ContentVar:  contentVar,
-	})
+	}
+	var resp *bceapi.SendSmsResult
+	var err error
+	if sdk, ok := c.api.(sdkSMSClient); ok {
+		resp, err = sdk.sendWithContext(ctx, args)
+	} else {
+		resp, err = c.api.SendSms(args)
+	}
 	if err != nil {
 		return fmt.Errorf("baidu: send sms: %w", errors.Join(smsprovider.ErrSendFailed, err))
 	}
@@ -128,10 +134,6 @@ func (c *client) Send(ctx context.Context, phone string, templateID string, para
 		}
 	}
 	return nil
-}
-
-func newSDKClient(cfg Config) (sendAPI, error) {
-	return bcesms.NewClient(cfg.AccessKeyID, cfg.SecretAccessKey, cfg.Endpoint)
 }
 
 func toConfig(raw any) (Config, error) {

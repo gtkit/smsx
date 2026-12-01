@@ -2,6 +2,8 @@
 
 一个面向 Go 的通用短信发送封装库。
 
+根模块、五个厂商子模块和独立 demo 均要求 Go 1.27 或更新版本。
+
 目标很明确：
 
 - 业务代码只依赖统一接口，不直接依赖厂商 SDK
@@ -471,6 +473,7 @@ cfg := baiduprovider.Config{
 说明：
 
 - 当前实现走百度云官方 Go SDK
+- 默认客户端将 `Send` 的上下文传给 HTTP 请求和 SDK 重试等待。调用方期限和 SDK 默认的 1200 秒上限取较早者，取消和超时原因可通过 `errors.Is` 判断。取消本地请求时，云端可能已经受理短信。
 - `ID` 对应模板 ID
 - `SignatureID` 对应签名 ID
 - `params` 会直接映射成 SDK 的 `ContentVar`
@@ -785,27 +788,27 @@ cfg := smsprovider.Config{
 
 ## 开发与验证
 
-根模块测试：
+从仓库根目录在独立模块模式下运行测试和依赖检查。
 
 ```bash
-go test ./...
+GOWORK=off go test ./...
+make test
+make tool
 ```
 
-单独验证 provider：
+拆分后的 demo 使用已发布的核心和厂商版本。进入其目录即可独立构建。
 
 ```bash
-cd providers/aliyun && go test ./...
-cd providers/tencent && go test ./...
-cd providers/huawei && go test ./...
-cd providers/baidu && go test ./...
-cd providers/yunpian && go test ./...
+(cd cmd/demo && GOWORK=off go build .)
 ```
 
-构建 demo：
+运行 demo 前，通过 `ALIYUN_ACCESS_KEY_ID` 和 `ALIYUN_ACCESS_KEY_SECRET` 配置默认路由的凭据。切换为腾讯云路由时，使用 `TENCENTCLOUD_SECRET_ID` 和 `TENCENTCLOUD_SECRET_KEY`。
 
-```bash
-go build ./cmd/demo
-```
+`make tool` 对根模块、五个厂商模块和 demo 逐一运行 `go mod tidy -diff` 和静态检查。修改依赖时，在对应模块内运行 `GOWORK=off go mod tidy` 更新 `go.mod` 和 `go.sum`。
+
+`make check` 使用 `govulncheck` 与 `golangci-lint` 内置的 gosec 检查各模块。
+
+厂商模块通过 `require` 锁定可从模块代理下载的核心版本。厂商需要新核心版本时，等核心版本可下载后，再更新对应的 `require` 并运行 `go mod tidy`。发版脚本使用已通过检查的模块清单和校验和。
 
 验证 OpenSpec：
 
@@ -827,6 +830,7 @@ openspec validate add-huawei-baidu-yunpian-providers --type change --strict --js
 ## Runtime Notes
 
 - `Router` snapshots provider configs on `NewRouter` and `UpdateConfig`.
+- `map[string]any` 配置中的嵌套 map、切片和数组在配置生效时复制。带类型的空配置指针会返回 `ErrInvalidConfig`。
 - Built-in providers clone nested template maps and slices before caching route config.
 - Concurrent `GetClient` calls for the same logical route share a single in-flight build.
 - If route config changes while a client is being built, the stale build result is discarded and the router retries with the latest config.

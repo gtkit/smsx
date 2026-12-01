@@ -33,8 +33,8 @@ func TestClientSendBuildsAliyunRequest(t *testing.T) {
 	fake := &fakeSendAPI{
 		response: &alisms.SendSmsResponse{
 			Body: &alisms.SendSmsResponseBody{
-				Code:    stringPtr("OK"),
-				Message: stringPtr("OK"),
+				Code:    new("OK"),
+				Message: new("OK"),
 			},
 		},
 	}
@@ -111,8 +111,8 @@ func TestClientSendWrapsProviderFailure(t *testing.T) {
 	fake := &fakeSendAPI{
 		response: &alisms.SendSmsResponse{
 			Body: &alisms.SendSmsResponseBody{
-				Code:    stringPtr("BUSINESS_LIMIT_CONTROL"),
-				Message: stringPtr("limit exceeded"),
+				Code:    new("BUSINESS_LIMIT_CONTROL"),
+				Message: new("limit exceeded"),
 			},
 		},
 	}
@@ -138,8 +138,4 @@ func TestClientSendWrapsProviderFailure(t *testing.T) {
 	if !errors.Is(err, smsprovider.ErrSendFailed) {
 		t.Fatalf("expected ErrSendFailed, got %v", err)
 	}
-}
-
-func stringPtr(v string) *string {
-	return &v
 }

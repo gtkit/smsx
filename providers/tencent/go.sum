@@ -1,4 +1,7 @@
-github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.80 h1:zGY70Cyp4EPfeX7GxS8uo+x9mT95PvlSSIgQm/6gPXY=
-github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.80/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
-github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/sms v1.3.80 h1:4mNiA2sDlvctnGNf78sNAveCtcO+S8LnXH9kBoqSGLE=
-github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/sms v1.3.80/go.mod h1:z2hbqHG55lSo85QKqn3xDUAhXG1iIVPJnkMhwJzk4i0=
+github.com/gtkit/smsx v1.1.0 h1:4SMoZ8VDd1BoRYorO/eg56iWiKvDclMncsSDlxNDcFQ=
+github.com/gtkit/smsx v1.1.0/go.mod h1:b5fj6cioX8jOTfRpJtilBhyCO8XTLf2T96bhvvvOX5A=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.222/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.224 h1:KHuuad0rrboYmN5NQorYe5ZUWdHJmIWW8H3+Q0qlYu0=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.224/go.mod h1:r5r4xbfxSaeR04b166HGsBa/R4U3SueirEUpXGuw+Q0=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/sms v1.3.222 h1:anZnlIaqxLHwWWnOilbC8vVj7yZX/+QIPRVnFtHwNJo=
+github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/sms v1.3.222/go.mod h1:IZ6D2DsRDc3t7gWkRyY99LYpnR9cCgcJRyEV2hS+DQw=

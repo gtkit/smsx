@@ -190,6 +190,9 @@ func validateConfig(cfg Config) error {
 		if strings.TrimSpace(providerCfg.Driver) == "" {
 			return fmt.Errorf("smsprovider: route %q driver: %w", route, ErrInvalidConfig)
 		}
+		if value := reflect.ValueOf(providerCfg.Config); value.Kind() == reflect.Pointer && value.IsNil() {
+			return fmt.Errorf("smsprovider: route %q nil config pointer: %w", route, ErrInvalidConfig)
+		}
 	}
 	return nil
 }

@@ -2,7 +2,8 @@ package main
 
 import (
 	"context"
-	"log"
+	"fmt"
+	"os"
 
 	smsprovider "github.com/gtkit/smsx"
 	aliyunprovider "github.com/gtkit/smsx/providers/aliyun"
@@ -10,11 +11,18 @@ import (
 )
 
 func main() {
+	if err := sendDemo(); err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func sendDemo() error {
 	if err := smsprovider.RegisterProvider("aliyun", aliyunprovider.Builder{}); err != nil {
-		log.Fatal(err)
+		return err
 	}
 	if err := smsprovider.RegisterProvider("tencent", tencentprovider.Builder{}); err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	router, err := smsprovider.NewRouter(smsprovider.Config{
@@ -23,8 +31,8 @@ func main() {
 			"primary": {
 				Driver: "aliyun",
 				Config: aliyunprovider.Config{
-					AccessKeyID:     "aliyun-access-key-id",
-					AccessKeySecret: "aliyun-access-key-secret",
+					AccessKeyID:     os.Getenv("ALIYUN_ACCESS_KEY_ID"),
+					AccessKeySecret: os.Getenv("ALIYUN_ACCESS_KEY_SECRET"),
 					RegionID:        "cn-hangzhou",
 					DefaultSignName: "ACME",
 					Templates: map[string]aliyunprovider.Template{
@@ -35,8 +43,8 @@ func main() {
 			"backup": {
 				Driver: "tencent",
 				Config: tencentprovider.Config{
-					SecretID:        "tencent-secret-id",
-					SecretKey:       "tencent-secret-key",
+					SecretID:        os.Getenv("TENCENTCLOUD_SECRET_ID"),
+					SecretKey:       os.Getenv("TENCENTCLOUD_SECRET_KEY"),
 					Region:          "ap-guangzhou",
 					SDKAppID:        "1400000000",
 					DefaultSignName: "ACME",
@@ -51,10 +59,8 @@ func main() {
 		},
 	})
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
-	if err := router.Send(context.Background(), "primary", "13800000000", "login_code", map[string]string{"code": "123456"}); err != nil {
-		log.Printf("primary route send failed: %v", err)
-	}
+	return router.Send(context.Background(), "primary", "13800000000", "login_code", map[string]string{"code": "123456"})
 }

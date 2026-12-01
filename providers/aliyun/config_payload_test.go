@@ -46,8 +46,8 @@ func TestBuildFromPayloadSends(t *testing.T) {
 	fake := &fakeSendAPI{
 		response: &alisms.SendSmsResponse{
 			Body: &alisms.SendSmsResponseBody{
-				Code:    stringPtr("OK"),
-				Message: stringPtr("OK"),
+				Code:    new("OK"),
+				Message: new("OK"),
 			},
 		},
 	}

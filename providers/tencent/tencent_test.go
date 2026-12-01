@@ -33,8 +33,8 @@ func TestClientSendOrdersTemplateParams(t *testing.T) {
 			Response: &tcsms.SendSmsResponseParams{
 				SendStatusSet: []*tcsms.SendStatus{
 					{
-						Code:    stringPtr("Ok"),
-						Message: stringPtr("send success"),
+						Code:    new("Ok"),
+						Message: new("send success"),
 					},
 				},
 			},
@@ -121,8 +121,8 @@ func TestClientSendWrapsProviderFailure(t *testing.T) {
 			Response: &tcsms.SendSmsResponseParams{
 				SendStatusSet: []*tcsms.SendStatus{
 					{
-						Code:    stringPtr("FailedOperation.OtherError"),
-						Message: stringPtr("quota exceeded"),
+						Code:    new("FailedOperation.OtherError"),
+						Message: new("quota exceeded"),
 					},
 				},
 			},

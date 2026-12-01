@@ -1,2 +1,4 @@
-github.com/baidubce/bce-sdk-go v0.9.264 h1:qqOW8OEjNIqFOzULGTum7m0y6NBebG9+2rJBdBgdQso=
-github.com/baidubce/bce-sdk-go v0.9.264/go.mod h1:zbYJMQwE4IZuyrJiFO8tO8NbtYiKTFTbwh4eIsqjVdg=
+github.com/baidubce/bce-sdk-go v0.9.279 h1:xek21nAsnoFw8V5ny9P8u49M9eT9PqfjQv3DtrzTiQo=
+github.com/baidubce/bce-sdk-go v0.9.279/go.mod h1:zbYJMQwE4IZuyrJiFO8tO8NbtYiKTFTbwh4eIsqjVdg=
+github.com/gtkit/smsx v1.1.0 h1:4SMoZ8VDd1BoRYorO/eg56iWiKvDclMncsSDlxNDcFQ=
+github.com/gtkit/smsx v1.1.0/go.mod h1:b5fj6cioX8jOTfRpJtilBhyCO8XTLf2T96bhvvvOX5A=
